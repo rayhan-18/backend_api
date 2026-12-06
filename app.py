@@ -19,6 +19,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from flask import Flask, request
+from flask_cors import CORS
 from flask.json.provider import DefaultJSONProvider
 from pymysql.err import OperationalError
 from werkzeug.exceptions import HTTPException
@@ -42,6 +43,7 @@ class JSONProvider(DefaultJSONProvider):
 
 
 app = Flask(__name__)
+CORS(app)
 app.json = JSONProvider(app)
 app.json.ensure_ascii = False
 app.teardown_appcontext(close_db)

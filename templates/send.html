@@ -16,6 +16,7 @@
             <option value="user">Satu user</option>
             <option value="all">Semua user (setiap device)</option>
             <option value="topic">Topic FCM</option>
+            <option value="prodi">Per prodi</option>
         </select>
 
         <div id="userBox">
@@ -26,6 +27,10 @@
         <div id="topicBox" hidden>
             <label>Nama topic</label>
             <input id="topic" value="kelas">
+        </div>
+        <div id="prodiBox" hidden>
+            <label>Pilih prodi</label>
+            <select id="prodiTarget"><option value="">Memuat...</option></select>
         </div>
 
         <div class="row">
@@ -76,6 +81,13 @@ async function loadUsers() {
         : '<option value="">Belum ada user</option>';
 }
 
+async function loadProdi() {
+    const { data } = await api('GET', '/api/prodi');
+    $('prodiTarget').innerHTML = data.length
+        ? data.map(p => `<option>${esc(p.prodi)}</option>`).join('')
+        : '<option value="">Belum ada prodi</option>';
+}
+
 function parseData(text) {
     const data = {};
     text.split('\n').forEach(line => {
@@ -88,6 +100,7 @@ function parseData(text) {
 $('targetType').addEventListener('change', (e) => {
     $('userBox').hidden = e.target.value !== 'user';
     $('topicBox').hidden = e.target.value !== 'topic';
+    $('prodiBox').hidden = e.target.value !== 'prodi';
 });
 
 $('sendForm').addEventListener('submit', async (e) => {
@@ -101,6 +114,7 @@ $('sendForm').addEventListener('submit', async (e) => {
     };
     if (payload.target_type === 'user') payload.user_id = Number($('userId').value);
     if (payload.target_type === 'topic') payload.topic = $('topic').value;
+    if (payload.target_type === 'prodi') payload.prodi = $('prodiTarget').value;
 
     $('sendBtn').disabled = true;
     $('reqJson').textContent = JSON.stringify(payload, null, 2);
@@ -121,6 +135,6 @@ $('sendForm').addEventListener('submit', async (e) => {
     }
 });
 
-Promise.all([loadStats(), loadUsers()]).catch(showGlobalError);
+Promise.all([loadStats(), loadUsers(), loadProdi()]).catch(showGlobalError);
 </script>
 {% endblock %}
