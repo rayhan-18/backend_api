@@ -1,6 +1,6 @@
 # Notification API + Web Admin (Python Flask + MySQL)
 
-Backend untuk **Materi 8 (API Fundamental)** dan **Materi 9 (Flutter + API)**.
+Backend untuk **Materi 8 (API Fundamental)**, **Materi 9 (Flutter + API)**, dan **Pertemuan 12 (Chat)**.
 Satu aplikasi Flask yang melayani dua client:
 
 ```
@@ -14,21 +14,24 @@ Satu aplikasi Flask yang melayani dua client:
 ## Struktur
 
 ```
-notification_api/
+backend_api/
 ├── app.py              ← titik masuk: daftar blueprint, error handler JSON
 ├── config.py           ← membaca .env
 ├── db.py               ← koneksi MySQL (PyMySQL) + query_all / query_one / execute
 ├── auth.py             ← @require_api_key (web admin) & @require_firebase_user (Flutter)
 ├── fcm.py              ← kirim ke FCM HTTP v1 (service account)
+├── push.py             ← kirim push ke semua HP beberapa user (dipakai chat)
 ├── responses.py        ← format JSON seragam {success, message, data}
 ├── routes/
 │   ├── admin_api.py    ← /api/users, /api/devices, /api/notifications, /api/stats
 │   ├── mobile_api.py   ← /api/me/...  (profil, device, kotak masuk)
+│   ├── chat_api.py     ← /api/me/contacts, /api/me/chats/...  (chat Pertemuan 12)
 │   └── web.py          ← halaman HTML web admin
 ├── templates/          ← send, users, devices, history (data diambil via fetch)
 ├── static/api.js       ← fungsi api() untuk memanggil API dari browser
 ├── schema.sql          ← struktur database
 ├── seed.sql            ← data contoh (opsional)
+├── schema_chat.sql     ← tabel chat Pertemuan 12
 ├── Dockerfile, docker-compose.yml  ← alternatif menjalankan dengan Docker
 └── API_Postman_Collection.json
 ```
@@ -40,15 +43,16 @@ notification_api/
    ```bash
    mysql -u root < schema.sql
    mysql -u root < seed.sql
+   mysql -u root < schema_chat.sql
    ```
 2. **Konfigurasi**: salin `.env.example` menjadi `.env`, lalu isi `ADMIN_API_KEY`.
 3. **Service account**: memakai `../notification_sender/service-account.json` (materi 7) secara otomatis,
    atau taruh `service-account.json` di folder ini.
 4. **Install & jalankan**:
    ```bash
-   cd notification_api
+   cd backend_api
    python -m venv venv
-   venv\Scripts\activate          # Windows  (Linux/macOS: source venv/bin/activate)
+   venv\Scripts\activate
    pip install -r requirements.txt
    python app.py
    ```
@@ -61,14 +65,14 @@ Saat start, terminal mencetak alamat untuk emulator (`10.0.2.2`) dan untuk HP fi
 Cukup **Docker Desktop**. MySQL, API, dan web admin berjalan dalam container.
 
 ```bash
-cd notification_api
-copy .env.example .env          # Linux/macOS: cp .env.example .env  → isi ADMIN_API_KEY
-docker compose up --build       # Ctrl+C untuk berhenti
+cd backend_api
+copy .env.example .env
+docker compose up --build
 ```
 
 | Service | Isi | Dari laptop |
 |---|---|---|
-| `db`  | MySQL 8.4. `schema.sql` + `seed.sql` di-import **otomatis** saat pertama kali | `127.0.0.1:3307`, user `root`, password `MYSQL_ROOT_PASSWORD` (default `rahasia`) |
+| `db`  | MySQL 8.4. `schema.sql` + `seed.sql` + `schema_chat.sql` di-import **otomatis** saat pertama kali | `127.0.0.1:3307`, user `root`, password `MYSQL_ROOT_PASSWORD` (default `rahasia`) |
 | `api` | Flask `app.py` (API + web admin) | http://localhost:5000, emulator `http://10.0.2.2:5000/api` |
 
 - Folder ini di-mount ke container, jadi perubahan file `.py`/`html`/`js` langsung terpakai (Flask auto-restart).
@@ -80,7 +84,7 @@ docker compose up --build       # Ctrl+C untuk berhenti
 | `docker compose up -d --build` | Jalankan di background |
 | `docker compose logs -f api` | Lihat log Flask |
 | `docker compose down` | Hentikan (data MySQL tetap ada) |
-| `docker compose down -v` | Hentikan + **hapus data**. Saat `up` berikutnya, `schema.sql`/`seed.sql` di-import ulang |
+| `docker compose down -v` | Hentikan + **hapus data**. Saat `up` berikutnya, `schema.sql`/`seed.sql`/`schema_chat.sql` di-import ulang |
 | `docker compose exec db mysql -uroot -prahasia kampus_notif` | Masuk ke console MySQL |
 
 ## Endpoint
@@ -89,9 +93,9 @@ docker compose up --build       # Ctrl+C untuk berhenti
 |---|---|---|
 | Umum | – | `GET /api/health` |
 | Web admin | `X-API-Key` | `GET /api/stats`, `GET/PUT/DELETE /api/users[/<id>]`, `GET /api/prodi`, `GET/DELETE /api/devices[/<id>]`, `GET/POST /api/notifications`, `GET /api/notifications/<id>` |
-| Aplikasi | `Authorization: Bearer <Firebase ID token>` | `POST /api/me/login`, `GET/PUT /api/me`, `POST/DELETE /api/me/devices`, `GET /api/me/notifications`, `PATCH /api/me/notifications/<id>/read`, `PATCH /api/me/notifications/read-all` |
+| Aplikasi | `Authorization: Bearer <Firebase ID token>` | `POST /api/me/login`, `GET/PUT /api/me`, `POST/DELETE /api/me/devices`, `GET /api/me/notifications`, `PATCH /api/me/notifications/<id>/read`, `PATCH /api/me/notifications/read-all`, `GET /api/me/contacts`, `GET/POST /api/me/chats`, `GET/POST /api/me/chats/<id>/messages`, `PATCH /api/me/chats/<id>/read` |
 
-Rincian tiap endpoint ada di docstring `routes/admin_api.py` dan `routes/mobile_api.py`,
+Rincian endpoint lama ada di `routes/admin_api.py` dan `routes/mobile_api.py`; endpoint chat ada di `routes/chat_api.py`,
 dan contoh request ada di `API_Postman_Collection.json`.
 
 > ⚠️ `.env` dan `service-account.json` berisi rahasia. Keduanya sudah ada di `.gitignore`, jadi jangan dibagikan.
