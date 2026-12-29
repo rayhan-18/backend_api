@@ -14,6 +14,7 @@ services:
       - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
       - ./schema_chat.sql:/docker-entrypoint-initdb.d/03-schema_chat.sql:ro
+      - ./schema_lari.sql:/docker-entrypoint-initdb.d/04-schema_lari.sql:ro
       - mysql_data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-rahasia}"]
