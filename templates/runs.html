@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Riwayat Lari{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>Riwayat Lari</h2>
+    <div class="toolbar">
+        <input id="search" placeholder="Cari nama / email pelari">
+        <button class="small" id="btnSearch">Cari</button>
+        <button class="small secondary" id="btnRefresh">↻ Refresh</button>
+    </div>
+    <p class="muted" id="info"></p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Mulai</th><th>Pelari</th><th>Jarak</th><th>Waktu</th><th>Pace rata-rata</th><th>Lokasi awal</th><th>Jalur</th></tr></thead>
+            <tbody id="rows"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+ 
+{% block script %}
+<script>
+const $ = (id) => document.getElementById(id);
+ 
+const two = (n) => String(n).padStart(2, '0');
+const km = (m) => (Math.floor(m / 10) / 100).toFixed(2).replace('.', ',') + ' km';
+function clock(s) {
+    const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+    return h ? `${h}:${two(m)}:${two(s % 60)}` : `${two(m)}:${two(s % 60)}`;
+}
+const pace = (s) => s ? `${Math.floor(s / 60)}:${two(s % 60)} /km` : '–';
+ 
+
+function routeSvg(points, size) {
+    if (!points.length) return '';
+    const cos = Math.cos(points[0][0] * Math.PI / 180);
+    const xy = points.map(([lat, lng]) => [lng * cos, -lat]);
+    const xs = xy.map(p => p[0]), ys = xy.map(p => p[1]);
+    const minX = Math.min(...xs), minY = Math.min(...ys);
+    const span = Math.max(Math.max(...xs) - minX, Math.max(...ys) - minY) || 1e-9;
+    const pad = size * 0.1, scale = (size - 2 * pad) / span;
+    const pts = xy.map(([x, y]) => `${(pad + (x - minX) * scale).toFixed(1)},${(pad + (y - minY) * scale).toFixed(1)}`);
+    const [sx, sy] = pts[0].split(','), [ex, ey] = pts[pts.length - 1].split(',');
+    return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="background:#E6EAE3;border-radius:8px">
+        <polyline points="${pts.join(' ')}" fill="none" stroke="#E8450F" stroke-width="${size > 100 ? 4 : 2.5}"
+                  stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="${sx}" cy="${sy}" r="${size > 100 ? 6 : 3}" fill="#0B6B45"/>
+        <circle cx="${ex}" cy="${ey}" r="${size > 100 ? 6 : 3}" fill="#14231C"/></svg>`;
+}
+ 
+async function loadRuns() {
+    const params = new URLSearchParams();
+    if ($('search').value) params.set('search', $('search').value);
+    const url = '/api/runs' + (params.toString() ? '?' + params : '');
+    const res = await api('GET', url);
+    const s = res.summary;
+    $('info').textContent = `GET ${url} → ${res.total} lari • total ${km(s.total_distance_m)}` +
+        ` • ${clock(s.total_duration_s)} • terjauh ${km(s.longest_distance_m)}`;
+    $('rows').innerHTML = res.data.map(r => `
+        <tr class="clickable" data-id="${r.id}">
+            <td class="muted">${formatDate(r.started_at)}</td>
+            <td>${esc(r.user.name || r.user.email)}</td>
+            <td><b>${km(r.distance_m)}</b></td>
+            <td>${clock(r.duration_s)}</td>
+            <td>${pace(r.avg_pace_s)}</td>
+            <td>${esc(r.start_label || '-')}</td>
+            <td>${routeSvg(r.preview, 48)}</td>
+        </tr>`).join('') || '<tr><td colspan="7" class="muted">Belum ada data lari</td></tr>';
+}
+ 
+$('rows').addEventListener('click', async (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (!tr) return;
+    if (tr.nextElementSibling?.classList.contains('detail')) { tr.nextElementSibling.remove(); return; }
+    try {
+        const { data: r } = await api('GET', `/api/runs/${tr.dataset.id}`);
+        const splits = r.splits.map(s => `<li>km ${s.km}${s.distance_m < 1000 ? ` (${s.distance_m} m)` : ''}:
+            ${pace(Math.round(s.duration_s * 1000 / s.distance_m))}</li>`).join('') || '<li class="muted">Belum sampai 1 km</li>';
+        tr.insertAdjacentHTML('afterend', `
+            <tr class="detail"><td colspan="7">
+                <div style="display:flex;gap:24px;flex-wrap:wrap">
+                    ${routeSvg(r.points, 260)}
+                    <div>
+                        <b>${esc(r.user.name || r.user.email)}</b> — ${formatDate(r.started_at)} s.d. ${formatDate(r.finished_at)}<br>
+                        ${r.points.length} titik GPS tersimpan<br><br>
+                        <b>Pace tiap kilometer</b><ul>${splits}</ul>
+                    </div>
+                </div>
+            </td></tr>`);
+    } catch (err) { showGlobalError(err); }
+});
+ 
+$('btnSearch').addEventListener('click', () => loadRuns().catch(showGlobalError));
+$('search').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadRuns().catch(showGlobalError); });
+$('btnRefresh').addEventListener('click', () => loadRuns().catch(showGlobalError));
+loadRuns().catch(showGlobalError);
+</script>
+{% endblock %}
