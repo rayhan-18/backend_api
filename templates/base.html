@@ -14,6 +14,7 @@
         <a href="/users" class="{{ 'active' if page == 'users' }}">Data User</a>
         <a href="/devices" class="{{ 'active' if page == 'devices' }}">Device</a>
         <a href="/history" class="{{ 'active' if page == 'history' }}">Riwayat</a>
+        <a href="/runs" class="{{ 'active' if page == 'runs' }}">Lari</a>
     </nav>
     <div class="key-box">
         <input id="apiKey" type="password" placeholder="API Key admin">
@@ -26,7 +27,6 @@
 </main>
 <script src="{{ url_for('static', filename='api.js') }}"></script>
 <script>
-    // Tampilkan error global (misalnya API key salah) di bagian atas halaman
     function showGlobalError(e) {
         const el = document.getElementById('globalError');
         const hint = e.status === 401 ? ' — isi API Key di kanan atas lalu klik Simpan.' : '';
